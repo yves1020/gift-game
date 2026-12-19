@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>交換禮物抽紙條</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 20px; background: #f4f6f8; color: #333; display: flex; justify-content: center; }
+    .card { background: #fff; padding: 24px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); width: 100%; max-width: 480px; text-align: center; }
+    h1 { margin-top: 0; font-size: 24px; color: #1a1a1a; }
+    textarea { width: 100%; height: 100px; padding: 12px; border: 2px solid #e0e0e0; border-radius: 10px; font-size: 16px; resize: none; margin-bottom: 12px; }
+    textarea:focus { outline: none; border-color: #ff6b6b; }
+    textarea:disabled { background: #f1f2f6; color: #888; cursor: not-allowed; }
+    button { width: 100%; padding: 14px; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.2s; margin-top: 8px; }
+    button:disabled { background: #ccc !important; cursor: not-allowed; }
+    .btn-primary { background: #ff6b6b; color: white; }
+    .btn-primary:hover { background: #ee5253; }
+    .btn-accept { background: #1dd1a1; color: white; }
+    .btn-accept:hover { background: #10ac84; }
+    .btn-redraw { background: #ff9f43; color: white; }
+    .btn-redraw:hover { background: #e58e26; }
+    .btn-danger { background: #eee; color: #666; font-size: 13px; padding: 8px; margin-top: 24px; }
+    .status { background: #f1f2f6; padding: 10px; border-radius: 8px; font-size: 14px; margin-bottom: 16px; color: #555; }
+    .paper-box { background: #fff9c4; border: 2px dashed #fbc02d; padding: 32px 20px; border-radius: 12px; font-size: 24px; font-weight: bold; color: #2d3436; margin: 20px 0; min-height: 120px; display: flex; align-items: center; justify-content: center; word-break: break-word; }
+    .hidden { display: none; }
+    .badge { display: inline-block; background: #ff4757; color: white; padding: 4px 10px; border-radius: 20px; font-size: 12px; margin-bottom: 8px; }
+    .submitted-box { background: #e3fcef; border: 1px solid #1dd1a1; color: #0b875b; padding: 16px; border-radius: 10px; margin-top: 12px; font-size: 15px; line-height: 1.5; }
+    
+    /* 歷史紀錄清單樣式 */
+    .history-section { margin-top: 24px; text-align: left; border-top: 2px solid #f1f2f6; padding-top: 16px; }
+    .history-section h3 { margin: 0 0 12px 0; font-size: 16px; color: #444; }
+    .history-list { list-style: none; padding: 0; margin: 0; max-height: 260px; overflow-y: auto; }
+    .history-item { background: #f8f9fa; border-left: 4px solid #1dd1a1; padding: 10px 12px; border-radius: 6px; margin-bottom: 8px; font-size: 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .history-text { word-break: break-word; color: #2d3436; font-weight: 500; flex: 1; }
+    .history-meta { font-size: 12px; color: #888; white-space: nowrap; }
+    .empty-history { color: #aaa; font-size: 14px; text-align: center; padding: 12px 0; }
+  </style>
+</head>
+<body>
+
+  <!-- 同事端畫面 -->
+  <div id="guest-view" class="card">
+    <h1>🎁 交換禮物投紙條</h1>
+    <div class="status">目前桶子裡共有 <strong id="guest-count">0</strong> 張紙條</div>
+    
+    <div id="input-area">
+      <textarea id="note-input" placeholder="匿名寫下你的紙條內容（每人限投一張）..."></textarea>
+      <button class="btn-primary" id="submit-btn">丟入桶子！</button>
+    </div>
+
+    <div id="already-submitted-box" class="submitted-box hidden">
+      <strong>✅ 你已經投過紙條囉！</strong><br>
+      <span style="font-size: 13px; color: #555;">每人限投一張，請等待主持人開始抽籤。</span>
+    </div>
+  </div>
+
+  <!-- 主持人端畫面 -->
+  <div id="host-view" class="card hidden">
+    <h1>👑 主持人抽籤台</h1>
+    <div class="status">
+      桶子剩餘：<strong id="remaining-count">0</strong> 張 ｜ 已抽走：<strong id="drawn-count">0</strong> 張
+    </div>
+
+    <div id="draw-area" class="hidden">
+      <div id="must-accept-badge" class="badge hidden">重抽機會已用完，這張必須接受！</div>
+      <div class="paper-box" id="current-note"></div>
+      <button class="btn-accept" id="accept-btn">✅ 接受這張紙條</button>
+      <button class="btn-redraw" id="redraw-btn">🔄 不接受，丟回桶子重抽</button>
+    </div>
+
+    <button class="btn-primary" id="start-draw-btn">🎲 從桶子抽一張</button>
+
+    <!-- 已抽出來的歷史清單 -->
+    <div class="history-section">
+      <h3>📜 已抽出來的歷史清單</h3>
+      <ul id="history-list" class="history-list">
+        <li class="empty-history">尚未抽出任何紙條</li>
+      </ul>
+    </div>
+
+    <button class="btn-danger" id="reset-btn">⚠️ 清空所有紙條重新開局</button>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, deleteDoc, getDocs, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // ==========================================
+    // 1. 請把這裡換成你 Firebase 的 firebaseConfig
+    // ==========================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyDArDspzHglCabji9Bftg80-kKzP3pKQns",
+      authDomain: "gift-draw-b0241.firebaseapp.com",
+      projectId: "gift-draw-b0241",
+      storageBucket: "gift-draw-b0241.firebasestorage.app",
+      messagingSenderId: "159249065873",
+      appId: "1:159249065873:web:2e78b34e80bc3e34e05c30"
+    };
+
+    // 2. 設定你的主持人密碼（網址後面加 ?host=1234 就會進入主持人模式）
+    const HOST_SECRET = "1234";
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const notesCol = collection(db, "notes");
+    const gameConfigRef = doc(db, "settings", "game");
+
+    // 判斷是「同事端」還是「主持人端」
+    const params = new URLSearchParams(window.location.search);
+    const isHost = params.get("host") === HOST_SECRET;
+
+    if (isHost) {
+      document.getElementById("guest-view").classList.add("hidden");
+      document.getElementById("host-view").classList.remove("hidden");
+    }
+
+    let allNotes = [];
+    let currentNote = null;
+    let isSecondDraw = false;
+    let currentSessionId = "default";
+
+    // 檢查同事這台手機在「目前這一局」是否已經投過紙條
+    function checkIfSubmitted() {
+      const storageKey = `gift_submitted_${currentSessionId}`;
+      const hasSubmitted = localStorage.getItem(storageKey) === "true";
+      if (hasSubmitted) {
+        document.getElementById("input-area").classList.add("hidden");
+        document.getElementById("already-submitted-box").classList.remove("hidden");
+      } else {
+        document.getElementById("input-area").classList.remove("hidden");
+        document.getElementById("already-submitted-box").classList.add("hidden");
+      }
+    }
+
+    // 監聽目前場次 ID（讓主持人按「清空重新開局」後，同事端能自動解鎖投下一局）
+    onSnapshot(gameConfigRef, (docSnap) => {
+      if (docSnap.exists() && docSnap.data().sessionId) {
+        currentSessionId = docSnap.data().sessionId;
+      } else {
+        currentSessionId = "default";
+      }
+      checkIfSubmitted();
+    });
+
+    // 即時監聽雲端桶子變化
+    onSnapshot(notesCol, (snapshot) => {
+      allNotes = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      const available = allNotes.filter(n => !n.drawn);
+      const drawn = allNotes
+        .filter(n => n.drawn)
+        .sort((a, b) => (a.drawnAt || 0) - (b.drawnAt || 0)); // 依照抽出時間排序
+
+      document.getElementById("guest-count").innerText = available.length;
+      document.getElementById("remaining-count").innerText = available.length;
+      document.getElementById("drawn-count").innerText = drawn.length;
+
+      renderHistory(drawn);
+    });
+
+    // 渲染歷史清單
+    function renderHistory(drawnNotes) {
+      const listEl = document.getElementById("history-list");
+      listEl.innerHTML = "";
+      if (drawnNotes.length === 0) {
+        listEl.innerHTML = `<li class="empty-history">尚未抽出任何紙條</li>`;
+        return;
+      }
+      drawnNotes.forEach((note, index) => {
+        const li = document.createElement("li");
+        li.className = "history-item";
+        const timeStr = note.drawnAt
+          ? new Date(note.drawnAt).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+          : "";
+        li.innerHTML = `
+          <span class="history-text">#${index + 1} ${escapeHtml(note.text)}</span>
+          <span class="history-meta">${timeStr}</span>
+        `;
+        listEl.appendChild(li);
+      });
+    }
+
+    // 防止輸入特殊 HTML 符號導致畫面跑版
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // 同事端：送出紙條（每人限投一張）
+    document.getElementById("submit-btn").addEventListener("click", async () => {
+      const storageKey = `gift_submitted_${currentSessionId}`;
+      if (localStorage.getItem(storageKey) === "true") {
+        checkIfSubmitted();
+        return;
+      }
+
+      const input = document.getElementById("note-input");
+      const text = input.value.trim();
+      if (!text) return alert("請先輸入紙條內容喔！");
+
+      const btn = document.getElementById("submit-btn");
+      btn.disabled = true;
+      btn.innerText = "投入中...";
+
+      try {
+        await addDoc(notesCol, { text, drawn: false, createdAt: Date.now() });
+        localStorage.setItem(storageKey, "true");
+        input.value = "";
+        checkIfSubmitted();
+      } catch (err) {
+        alert("送出失敗，請檢查網路連線後再試一次。");
+        btn.disabled = false;
+        btn.innerText = "丟入桶子！";
+      }
+    });
+
+    // 主持人端：抽一張的共用函式
+    function pickRandomNote(excludeId = null) {
+      let available = allNotes.filter(n => !n.drawn);
+      if (available.length === 0) {
+        alert("桶子裡已經沒有紙條囉！");
+        return null;
+      }
+      if (excludeId && available.length > 1) {
+        available = available.filter(n => n.id !== excludeId);
+      }
+      return available[Math.floor(Math.random() * available.length)];
+    }
+
+    function showCurrentNote() {
+      document.getElementById("current-note").innerText = currentNote.text;
+      document.getElementById("draw-area").classList.remove("hidden");
+      document.getElementById("start-draw-btn").classList.add("hidden");
+
+      if (isSecondDraw) {
+        document.getElementById("redraw-btn").classList.add("hidden");
+        document.getElementById("must-accept-badge").classList.remove("hidden");
+      } else {
+        document.getElementById("redraw-btn").classList.remove("hidden");
+        document.getElementById("must-accept-badge").classList.add("hidden");
+      }
+    }
+
+    // 開始抽紙條
+    document.getElementById("start-draw-btn").addEventListener("click", () => {
+      const picked = pickRandomNote();
+      if (!picked) return;
+      currentNote = picked;
+      isSecondDraw = false;
+      showCurrentNote();
+    });
+
+    // 接受這張紙條（標記為已抽走並記錄時間）
+    document.getElementById("accept-btn").addEventListener("click", async () => {
+      if (!currentNote) return;
+      await updateDoc(doc(db, "notes", currentNote.id), {
+        drawn: true,
+        drawnAt: Date.now()
+      });
+      currentNote = null;
+      isSecondDraw = false;
+      document.getElementById("draw-area").classList.add("hidden");
+      document.getElementById("start-draw-btn").classList.remove("hidden");
+    });
+
+    // 不接受，丟回桶子重抽
+    document.getElementById("redraw-btn").addEventListener("click", () => {
+      if (!currentNote) return;
+      const oldId = currentNote.id;
+      const picked = pickRandomNote(oldId);
+      if (!picked) return;
+      currentNote = picked;
+      isSecondDraw = true;
+      showCurrentNote();
+    });
+
+    // 清空所有紙條並切換至新場次（讓同事能重新投紙條）
+    document.getElementById("reset-btn").addEventListener("click", async () => {
+      if (!confirm("確定要清空桶子裡的所有紙條並開啟新的一局嗎？這無法復原！")) return;
+      const snap = await getDocs(notesCol);
+      for (const d of snap.docs) {
+        await deleteDoc(doc(db, "notes", d.id));
+      }
+      // 更新場次 ID，同事的手機會自動解鎖「每人限投一張」
+      await setDoc(gameConfigRef, { sessionId: String(Date.now()) });
+      currentNote = null;
+      document.getElementById("draw-area").classList.add("hidden");
+      document.getElementById("start-draw-btn").classList.remove("hidden");
+    });
+  </script>
+</body>
+</html>
